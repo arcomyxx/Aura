@@ -11,3 +11,13 @@ data class RankedUser(
 ) {
     val tier: AuraTier get() = AuraTier.forScore(profile.auraScore)
 }
+
+/** Ordre du classement : score décroissant, puis Premium d'abord à égalité. */
+val LEADERBOARD_ORDER: Comparator<UserProfile> =
+    compareByDescending<UserProfile> { it.auraScore }.thenByDescending { it.isPremium }
+
+/** Remplace le profil de même uid par [updated], puis recalcule l'ordre et les rangs. */
+fun List<RankedUser>.withUpdatedProfile(updated: UserProfile): List<RankedUser> =
+    map { if (it.profile.uid == updated.uid) it.copy(profile = updated) else it }
+        .sortedWith(compareBy(LEADERBOARD_ORDER) { it.profile })
+        .mapIndexed { index, user -> user.copy(rank = index + 1) }

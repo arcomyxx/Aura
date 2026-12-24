@@ -11,6 +11,7 @@ import com.dubois.aura.model.GroupInvite
 import com.dubois.aura.model.GroupMember
 import com.dubois.aura.model.RankedUser
 import com.dubois.aura.model.UserProfile
+import com.dubois.aura.model.withUpdatedProfile
 import com.dubois.aura.repository.EventRepository
 import com.dubois.aura.repository.FriendRepository
 import com.dubois.aura.repository.GroupRepository
@@ -19,6 +20,8 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.functions.functions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -114,9 +117,7 @@ class MainViewModel : ViewModel() {
                 val ranked = profiles.mapIndexed { index, profile ->
                     RankedUser(profile, rank = index + 1, isMe = profile.uid == myUid)
                 }
-                _me.value = ranked.firstOrNull { it.isMe }
-                _friends.value = ranked.filter { it.profile.uid in friendUids }
-                _leaderboard.value = ranked
+                showRanking(ranked, friendUids)
 
                 // Demandes d'ami reçues.
                 _requests.value = friendRepo.incomingRequests()
@@ -124,14 +125,6 @@ class MainViewModel : ViewModel() {
                 // Groupes & invitations.
                 groupRepo.myGroups().onSuccess { _groups.value = it }
                 groupRepo.incomingInvites().onSuccess { _groupInvites.value = it }
-
-                // Événements reçus + delta hebdo.
-                if (myUid != null) {
-                    val recent = eventRepo.recentEvents(myUid)
-                    _events.value = recent
-                    val weekAgo = Clock.System.now().toEpochMilliseconds() - 7L * 24 * 60 * 60 * 1000
-                    _weeklyDelta.value = recent.filter { it.createdAt >= weekAgo }.sumOf { it.delta }
-                }
 
                 _dailyLimits.value = eventRepo.myDailyLimits()
             }.onFailure { e ->
@@ -144,6 +137,43 @@ class MainViewModel : ViewModel() {
             }
             _loading.value = false
         }
+    }
+
+    /**
+     * Suit en temps réel mon score et les signalements que je reçois. Ils sont
+     * écrits par mes amis depuis leur téléphone : sans écoute, l'écran resterait
+     * figé jusqu'au prochain [load]. Suspend jusqu'à l'annulation de l'appelant.
+     */
+    suspend fun observeMyAura(): Unit = coroutineScope {
+        val uid = myUid ?: return@coroutineScope
+        launch {
+            userRepo.observeProfile(uid)
+                .catch { onObserveError(it) }
+                .collect { profile ->
+                    val friendUids = _friends.value.map { it.profile.uid }.toSet()
+                    showRanking(_leaderboard.value.withUpdatedProfile(profile), friendUids)
+                }
+        }
+        launch {
+            eventRepo.observeRecentEvents(uid)
+                .catch { onObserveError(it) }
+                .collect { recent ->
+                    _events.value = recent
+                    val weekAgo = Clock.System.now().toEpochMilliseconds() - 7L * 24 * 60 * 60 * 1000
+                    _weeklyDelta.value = recent.filter { it.createdAt >= weekAgo }.sumOf { it.delta }
+                }
+        }
+    }
+
+    private fun showRanking(ranked: List<RankedUser>, friendUids: Set<String>) {
+        _me.value = ranked.firstOrNull { it.isMe }
+        _friends.value = ranked.filter { it.profile.uid in friendUids }
+        _leaderboard.value = ranked
+    }
+
+    /** À la déconnexion, Firestore coupe les écoutes avec une erreur : rien à signaler alors. */
+    private fun onObserveError(e: Throwable) {
+        if (myUid != null) _message.value = "Erreur de chargement : ${e.message}"
     }
 
     // ── Recherche & demandes d'ami ─────────────────────────────────

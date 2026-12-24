@@ -5,9 +5,13 @@ import com.dubois.aura.model.DailyLimits
 import com.dubois.aura.model.EventType
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
+import dev.gitlive.firebase.firestore.Direction
 import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
+import dev.gitlive.firebase.firestore.orderBy
 import dev.gitlive.firebase.functions.functions
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 
 // Retourne "YYYY-MM-DD" UTC sans dépendance kotlinx-datetime.
@@ -140,6 +144,15 @@ class EventRepository {
             Result.failure(e)
         }
     }
+
+    /** Comme [recentEvents], mais émet à nouveau dès qu'un signalement arrive, change ou disparaît. */
+    fun observeRecentEvents(uid: String, limit: Int = 30): Flow<List<AuraEvent>> =
+        firestore.collection("users").document(uid)
+            .collection("events")
+            .orderBy("createdAt", Direction.DESCENDING)
+            .limit(limit)
+            .snapshots
+            .map { snap -> snap.documents.map { it.data(AuraEvent.serializer()) } }
 
     /** Événements récents reçus par [uid] (les plus récents d'abord). */
     suspend fun recentEvents(uid: String, limit: Int = 30): List<AuraEvent> {

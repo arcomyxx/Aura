@@ -8,4 +8,10 @@ target 'iosApp' do
   pod 'FirebaseCore',      '~> 11.0'
   pod 'FirebaseAuth',      '~> 11.0'
   pod 'FirebaseFirestore', '~> 11.0'
+  pod 'FirebaseFunctions', '~> 11.0'
+
+  # SDK natif requis par purchases-kmp : meme version que le suffixe de `revenuecat`
+  # dans gradle/libs.versions.toml (1.8.5+13.38.1).
+  pod 'PurchasesHybridCommon',   '13.38.1'
+  pod 'PurchasesHybridCommonUI', '13.38.1'
 end

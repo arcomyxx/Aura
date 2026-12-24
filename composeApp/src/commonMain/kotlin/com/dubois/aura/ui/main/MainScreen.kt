@@ -47,6 +47,9 @@ import com.dubois.aura.util.LocalShareBattle
 import com.dubois.aura.util.LocalInviteToBattle
 import com.dubois.aura.util.LocalShareGroupInvite
 import com.dubois.aura.util.signed
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dubois.aura.repository.PremiumStatus
 import com.dubois.aura.ui.premium.PaywallScreen
@@ -121,8 +124,16 @@ fun MainScreen(
     val editSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val editReportSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    // À chaque ouverture ou retour au premier plan : recharge les données, puis
+    // écoute mon score et mes signalements tant que l'app est visible.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.load()
+            viewModel.observeMyAura()
+        }
+    }
     LaunchedEffect(Unit) {
-        viewModel.load()
         battleViewModel.load()
         if (pendingGroupToken != null) viewModel.joinGroupByToken(pendingGroupToken)
     }
