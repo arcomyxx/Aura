@@ -13,6 +13,8 @@ import dev.gitlive.firebase.firestore.FieldValue
 import dev.gitlive.firebase.firestore.firestore
 import dev.gitlive.firebase.firestore.where
 import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 class GroupRepository {
 
@@ -281,12 +283,11 @@ class GroupRepository {
     }
 
     /** Génère un token d'invitation partageable pour [group] et le stocke dans Firestore. */
+    @OptIn(ExperimentalUuidApi::class)
     suspend fun generateInviteLink(group: Group): Result<String> {
         return try {
             val uid = myUid() ?: return Result.failure(IllegalStateException("Non connecté"))
-            val bytes = ByteArray(15)
-            java.security.SecureRandom().nextBytes(bytes)
-            val token = bytes.joinToString("") { "%02x".format(it) }
+            val token = Uuid.random().toHexString()
             val now = Clock.System.now().toEpochMilliseconds()
             val link = GroupLink(token = token, groupId = group.id, groupName = group.name, createdBy = uid, createdAt = now)
             firestore.collection("groupLinks").document(token).set(GroupLink.serializer(), link)
