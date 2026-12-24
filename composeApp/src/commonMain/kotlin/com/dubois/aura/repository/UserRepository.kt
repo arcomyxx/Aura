@@ -1,11 +1,15 @@
 package com.dubois.aura.repository
 
+import com.dubois.aura.model.LEADERBOARD_ORDER
 import com.dubois.aura.model.UserProfile
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.GoogleAuthProvider
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.firestore.firestore
 import dev.gitlive.firebase.firestore.where
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 
 class UserRepository {
@@ -69,6 +73,12 @@ class UserRepository {
         }
     }
 
+    /** Profil de [uid] en temps réel (le score change quand un ami signale un événement). */
+    fun observeProfile(uid: String): Flow<UserProfile> =
+        firestore.collection("users").document(uid).snapshots
+            .filter { it.exists }
+            .map { it.data(UserProfile.serializer()) }
+
     suspend fun updateProfile(
         uid: String,
         name: String,
@@ -103,7 +113,7 @@ class UserRepository {
                 .get().documents
                 .map { it.data(UserProfile.serializer()) }
                 .filter { it.uid.isNotEmpty() }
-        }.sortedWith(compareByDescending<UserProfile> { it.auraScore }.thenByDescending { it.isPremium })
+        }.sortedWith(LEADERBOARD_ORDER)
     }
 
     /** Connexion via Google Sign-In ; crée le profil Firestore si c'est la première fois. */
