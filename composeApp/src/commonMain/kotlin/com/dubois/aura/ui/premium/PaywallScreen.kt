@@ -41,7 +41,7 @@ import com.revenuecat.purchases.kmp.ui.revenuecatui.PaywallOptions
 @Composable
 fun PaywallScreen(
     onDismiss: () -> Unit,
-    premiumViewModel: PremiumViewModel = viewModel(),
+    premiumViewModel: PremiumViewModel = viewModel { PremiumViewModel() },
 ) {
     val premiumStatus by premiumViewModel.premiumStatus.collectAsState()
 
