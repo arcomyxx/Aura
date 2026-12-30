@@ -9,6 +9,7 @@ import com.revenuecat.purchases.kmp.Package
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 sealed class PurchaseState {
@@ -33,7 +34,9 @@ class PremiumViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            repo.premiumStatus().collect { _premiumStatus.value = it }
+            repo.premiumStatus()
+                .catch { _premiumStatus.value = PremiumStatus.Unknown }
+                .collect { _premiumStatus.value = it }
         }
         loadOfferings()
     }

@@ -13,7 +13,7 @@ import com.dubois.aura.viewmodel.PremiumViewModel
  */
 @Composable
 fun PremiumGate(
-    premiumViewModel: PremiumViewModel = viewModel(),
+    premiumViewModel: PremiumViewModel = viewModel { PremiumViewModel() },
     locked: @Composable (openPaywall: () -> Unit) -> Unit = {},
     content: @Composable () -> Unit,
 ) {

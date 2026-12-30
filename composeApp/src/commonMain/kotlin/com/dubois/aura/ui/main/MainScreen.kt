@@ -69,7 +69,8 @@ private val TABS = listOf(
 fun MainScreen(
     viewModel: MainViewModel,
     battleViewModel: BattleViewModel,
-    premiumViewModel: PremiumViewModel = viewModel(),
+    // iOS ne sait pas instancier un ViewModel par réflexion : viewModel() seul y plante.
+    premiumViewModel: PremiumViewModel = viewModel { PremiumViewModel() },
     pendingGroupToken: String? = null,
     onLogout: () -> Unit,
     onDeleteAccount: (() -> Unit)? = null,

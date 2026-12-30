@@ -231,7 +231,9 @@ class MainViewModel : ViewModel() {
         _selectedFriend.value = friend
         _friendEvents.value = emptyList()
         viewModelScope.launch {
-            _friendEvents.value = eventRepo.recentEvents(friend.profile.uid)
+            runCatching { eventRepo.recentEvents(friend.profile.uid) }
+                .onSuccess { _friendEvents.value = it }
+                .onFailure { _message.value = it.message }
         }
     }
 
@@ -245,9 +247,11 @@ class MainViewModel : ViewModel() {
     private fun refreshFriendProfile() {
         val current = _selectedFriend.value ?: return
         viewModelScope.launch {
-            _friendEvents.value = eventRepo.recentEvents(current.profile.uid)
-            val fresh = userRepo.getProfile(current.profile.uid)
-            _selectedFriend.value = current.copy(profile = fresh)
+            runCatching {
+                _friendEvents.value = eventRepo.recentEvents(current.profile.uid)
+                val fresh = userRepo.getProfile(current.profile.uid)
+                _selectedFriend.value = current.copy(profile = fresh)
+            }.onFailure { _message.value = it.message }
         }
     }
 
